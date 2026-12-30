@@ -82,6 +82,35 @@ describe('Method Override Middleware', () => {
     })
 
     describe('application/x-www-form-urlencoded', () => {
+      it('Should preserve repeated fields when overriding POST to DELETE', async () => {
+        const app = new Hono()
+        app.use('/posts', methodOverride({ app }))
+        app.delete('/posts', async (c) => {
+          const body = await c.req.parseBody({ all: true })
+          return c.json(body)
+        })
+
+        const params = new URLSearchParams()
+        params.append('tags[]', 'red')
+        params.append('tags[]', 'blue')
+        params.append('tag', 'x')
+        params.append('tag', 'y')
+        params.append('_method', 'DELETE')
+
+        const res = await app.request('/posts', {
+          body: params,
+          headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+          },
+          method: 'POST',
+        })
+
+        expect(res.status).toBe(200)
+        expect(await res.json()).toEqual({
+          'tags[]': ['red', 'blue'],
+          tag: ['x', 'y'],
+        })
+      })
       it('Should override POST to DELETE', async () => {
         const params = new URLSearchParams()
         params.append('message', 'Hello')
